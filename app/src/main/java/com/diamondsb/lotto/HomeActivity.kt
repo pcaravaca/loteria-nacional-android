@@ -60,6 +60,8 @@ class HomeActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SessionStore.init(this)
+        ApiClient.resetSessionExpired()
+        ApiClient.onSessionExpired = { sesionExpirada() }
         if (!SessionStore.isLoggedIn) {
             startActivity(Intent(this, LoginActivity::class.java))
             finish()
@@ -87,6 +89,18 @@ class HomeActivity : AppCompatActivity() {
         cargar()
     }
 
+    /** El backend rechazo el token: limpia la sesion y vuelve al login. */
+    private fun sesionExpirada() {
+        if (!enPrimerPlano || isFinishing || isDestroyed) return
+        runOnUiThread {
+            if (!enPrimerPlano || isFinishing || isDestroyed) return@runOnUiThread
+            SessionStore.clear()
+            Toast.makeText(this@HomeActivity, "Sesion expirada. Inicia sesion de nuevo.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this@HomeActivity, LoginActivity::class.java))
+            finish()
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         enPrimerPlano = false
@@ -106,6 +120,7 @@ class HomeActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         enPrimerPlano = true
+        ApiClient.resetSessionExpired()
         handler.removeCallbacks(refrescarSaldo)
         handler.post(refrescarSaldo)
         // Cada vez que la app vuelve a primer plano revisa si hay versión nueva.
